@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#667eea">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <title>日程安排</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 20px;
+        }
+
+        .header h1 {
+            font-size: 2rem;
+            margin-bottom: 5px;
+        }
+
+        .year-nav {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .year-nav button {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1.2rem;
+            transition: background 0.3s;
+        }
+
+        .year-nav button:hover {
+            background: rgba(255,255,255,0.3);
+        }
+
+        .year-nav span {
+            color: white;
+            font-size: 1.5rem;
+            font-weight: bold;
+            min-width: 100px;
+            text-align: center;
+        }
+
+        .calendar {
+            background: white;
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+        }
+
+        .weekdays {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 5px;
+            margin-bottom: 10px;
+        }
+
+        .weekday {
+            text-align: center;
+            font-weight: bold;
+            color: #666;
+            padding: 10px;
+        }
+
+        .weekday.sun { color: #e74c3c; }
+        .weekday.sat { color: #3498db; }
+
+        .months {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+        }
+
+        .month {
+            border: 1px solid #eee;
+            border-radius: 12px;
+            padding: 15px;
+        }
+
+        .month-title {
+            text-align: center;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 1.1rem;
+        }
+
+        .days {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 3px;
+        }
+
+        .day {
+            aspect-ratio: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+            font-size: 0.9rem;
+        }
+
+        .day:hover {
+            background: #f0f0f0;
+        }
+
+        .day.today {
+            background: #667eea;
+            color: white;
+        }
+
+        .day.today:hover {
+            background: #5a6fd6;
+        }
+
+        .day.other-month {
+            color: #ccc;
+        }
+
+        .day.has-event::after {
+            content: '';
+            position: absolute;
+            bottom: 4px;
+            width: 6px;
+            height: 6px;
+            background: #e74c3c;
+            border-radius: 50%;
+        }
+
+        .day.today.has-event::after {
+            background: white;
+        }
+
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 16px;
+            padding: 25px;
+            width: 90%;
+            max-width: 450px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .modal-header h2 {
+            color: #333;
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: #999;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            color: #555;
+            font-weight: 500;
+        }
+
+        .form-group input, 
+        .form-group textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 1rem;
+        }
+
+        .form-group textarea {
+            resize: vertical;
+            min-height: 80px;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+            width: 100%;
+        }
+
+        .btn-primary:hover {
+            background: #5a6fd6;
+        }
+
+        .btn-danger {
+            background: #e74c3c;
+            color: white;
+        }
+
+        .events-list {
+            margin-top: 20px;
+        }
+
+        .events-list h3 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .event-item {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 10px;
+            position: relative;
+        }
+
+        .event-item .event-time {
+            color: #667eea;
+            font-weight: bold;
+            font-size: 0.9rem;
+        }
+
+        .event-item .event-content {
+            color: #333;
+            margin-top: 5px;
+        }
+
+        .event-item .event-reminder {
+            color: #999;
+            font-size: 0.8rem;
+            margin-top: 5px;
+        }
+
+        .event-item .event-delete {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: none;
+            border: none;
+            color: #e74c3c;
+            cursor: pointer;
+            font-size: 1.2rem;
+        }
+
+        .no-events {
+            color: #999;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .add-event-btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1rem;
+            margin-top: 15px;
+            width: 100%;
+        }
+
+        .add-event-btn:hover {
+            background: #5a6fd6;
+        }
+
+        .form-toggle {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .form-toggle button {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid #ddd;
+            background: white;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        .form-toggle button.active {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📅 日程安排</h1>
+            <p id="currentDate"></p>
+        </div>
+
+        <div class="year-nav">
+            <button id="prevYear">◀</button>
+            <span id="yearDisplay">2026</span>
+            <button id="nextYear">▶</button>
+        </div>
+
+        <div class="calendar">
+            <div class="weekdays">
+                <div class="weekday sun">日</div>
+                <div class="weekday">一</div>
+                <div class="weekday">二</div>
+                <div class="weekday">三</div>
+                <div class="weekday">四</div>
+                <div class="weekday">五</div>
+                <div class="weekday sat">六</div>
+            </div>
+            <div class="months" id="calendarGrid"></div>
+        </div>
+    </div>
+
+    <!-- Day Events Modal -->
+    <div class="modal" id="dayModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modalDate">2026年1月1日</h2>
+                <button class="modal-close" onclick="closeModal()">×</button>
+            </div>
+            
+            <div id="eventsContainer">
+                <div class="events-list" id="eventsList"></div>
+            </div>
+
+            <button class="add-event-btn" onclick="showEventForm()">+ 添加日程</button>
+
+            <div id="eventForm" style="display: none; margin-top: 20px;">
+                <div class="form-toggle">
+                    <button class="active" onclick="setEventType('schedule')" id="scheduleBtn">日程</button>
+                    <button onclick="setEventType('reminder')" id="reminderBtn">提醒</button>
+                </div>
+                
+                <div class="form-group">
+                    <label>内容</label>
+                    <textarea id="eventContent" placeholder="请输入日程内容..."></textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label>时间</label>
+                    <input type="time" id="eventTime">
+                </div>
+                
+                <div class="form-group">
+                    <label>提醒时间（可选）</label>
+                    <input type="time" id="reminderTime">
+                </div>
+                
+                <button class="btn btn-primary" onclick="saveEvent()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // State
+        let currentYear = new Date().getFullYear();
+        let selectedDate = null;
+        let events = JSON.parse(localStorage.getItem('dailyEvents') || '{}');
+
+        // Month names
+        const monthNames = ['一月', '二月', '三月', '四月', '五月', '六月', 
+                           '七月', '八月', '九月', '十月', '十一月', '十二月'];
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            renderCalendar();
+            updateCurrentDate();
+            
+            document.getElementById('prevYear').addEventListener('click', () => changeYear(-1));
+            document.getElementById('nextYear').addEventListener('click', () => changeYear(1));
+        });
+
+        function updateCurrentDate() {
+            const now = new Date();
+            const options = { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' };
+            document.getElementById('currentDate').textContent = now.toLocaleDateString('zh-CN', options);
+        }
+
+        function changeYear(delta) {
+            currentYear += delta;
+            document.getElementById('yearDisplay').textContent = currentYear;
+            renderCalendar();
+        }
+
+        function renderCalendar() {
+            const container = document.getElementById('calendarGrid');
+            container.innerHTML = '';
+
+            const today = new Date();
+            const todayStr = `${today.getFullYear()}-${today.getMonth() + 1}-${today.getDate()}`;
+
+            for (let month = 0; month < 12; month++) {
+                const monthDiv = document.createElement('div');
+                monthDiv.className = 'month';
+                
+                const title = document.createElement('div');
+                title.className = 'month-title';
+                title.textContent = monthNames[month];
+                monthDiv.appendChild(title);
+
+                const daysDiv = document.createElement('div');
+                daysDiv.className = 'days';
+
+                // Get first day of month and total days
+                const firstDay = new Date(currentYear, month, 1).getDay();
+                const daysInMonth = new Date(currentYear, month + 1, 0).getDate();
+                const daysInPrevMonth = new Date(currentYear, month, 0).getDate();
+
+                // Previous month days
+                for (let i = firstDay - 1; i >= 0; i--) {
+                    const dayNum = daysInPrevMonth - i;
+                    const dayDiv = createDayElement(dayNum, true);
+                    daysDiv.appendChild(dayDiv);
+                }
+
+                // Current month days
+                for (let day = 1; day <= daysInMonth; day++) {
+                    const dateStr = `${currentYear}-${month + 1}-${day}`;
+                    const dayDiv = createDayElement(day, false, dateStr === todayStr);
+                    
+                    // Check if has events
+                    if (events[dateStr] && events[dateStr].length > 0) {
+                        dayDiv.classList.add('has-event');
+                    }
+                    
+                    dayDiv.addEventListener('click', () => openDayModal(dateStr, day, month));
+                    daysDiv.appendChild(dayDiv);
+                }
+
+                // Next month days
+                const totalCells = firstDay + daysInMonth;
+                const remainingCells = totalCells > 35 ? 42 - totalCells : 35 - totalCells;
+                for (let i = 1; i <= remainingCells; i++) {
+                    const dayDiv = createDayElement(i, true);
+                    daysDiv.appendChild(dayDiv);
+                }
+
+                monthDiv.appendChild(daysDiv);
+                container.appendChild(monthDiv);
+            }
+        }
+
+        function createDayElement(dayNum, isOtherMonth, isToday = false) {
+            const dayDiv = document.createElement('div');
+            dayDiv.className = 'day';
+            if (isOtherMonth) dayDiv.classList.add('other-month');
+            if (isToday) dayDiv.classList.add('today');
+            dayDiv.textContent = dayNum;
+            return dayDiv;
+        }
+
+        function openDayModal(dateStr, day, month) {
+            selectedDate = dateStr;
+            document.getElementById('modalDate').textContent = `${currentYear}年${month + 1}月${day}日`;
+            document.getElementById('eventForm').style.display = 'none';
+            renderEvents();
+            document.getElementById('dayModal').classList.add('active');
+        }
+
+        function closeModal() {
+            document.getElementById('dayModal').classList.remove('active');
+            selectedDate = null;
+        }
+
+        function showEventForm() {
+            document.getElementById('eventForm').style.display = 'block';
+            document.getElementById('eventContent').value = '';
+            document.getElementById('eventTime').value = '';
+            document.getElementById('reminderTime').value = '';
+        }
+
+        function setEventType(type) {
+            document.getElementById('scheduleBtn').classList.toggle('active', type === 'schedule');
+            document.getElementById('reminderBtn').classList.toggle('active', type === 'reminder');
+        }
+
+        function saveEvent() {
+            const content = document.getElementById('eventContent').value.trim();
+            const time = document.getElementById('eventTime').value;
+            const reminder = document.getElementById('reminderTime').value;
+
+            if (!content) {
+                alert('请输入日程内容');
+                return;
+            }
+
+            if (!time) {
+                alert('请选择时间');
+                return;
+            }
+
+            const event = {
+                id: Date.now(),
+                content,
+                time,
+                reminder: reminder || null,
+                createdAt: new Date().toISOString()
+            };
+
+            if (!events[selectedDate]) {
+                events[selectedDate] = [];
+            }
+            events[selectedDate].push(event);
+            
+            // Sort by time
+            events[selectedDate].sort((a, b) => a.time.localeCompare(b.time));
+
+            localStorage.setItem('dailyEvents', JSON.stringify(events));
+            
+            renderEvents();
+            renderCalendar();
+            showEventForm();
+        }
+
+        function deleteEvent(eventId) {
+            if (!confirm('确定要删除这个日程吗？')) return;
+            
+            events[selectedDate] = events[selectedDate].filter(e => e.id !== eventId);
+            if (events[selectedDate].length === 0) {
+                delete events[selectedDate];
+            }
+            
+            localStorage.setItem('dailyEvents', JSON.stringify(events));
+            renderEvents();
+            renderCalendar();
+        }
+
+        function renderEvents() {
+            const container = document.getElementById('eventsList');
+            const dayEvents = events[selectedDate] || [];
+
+            if (dayEvents.length === 0) {
+                container.innerHTML = '<div class="no-events">暂无日程安排</div>';
+                return;
+            }
+
+            container.innerHTML = dayEvents.map(ev => `
+                <div class="event-item">
+                    <button class="event-delete" onclick="deleteEvent(${ev.id})">×</button>
+                    <div class="event-time">⏰ ${ev.time}</div>
+                    <div class="event-content">${ev.content}</div>
+                    ${ev.reminder ? `<div class="event-reminder">🔔 提醒: ${ev.reminder}</div>` : ''}
+                </div>
+            `).join('');
+        }
+
+        // Close modal on outside click
+        document.getElementById('dayModal').addEventListener('click', (e) => {
+            if (e.target.classList.contains('modal')) {
+                closeModal();
+            }
+        });
+
+        // Request notification permission
+        if ('Notification' in window && Notification.permission === 'default') {
+            Notification.requestPermission();
+        }
+
+        // Register service worker for PWA
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('service-worker.js')
+                .then(reg => console.log('Service Worker registered'))
+                .catch(err => console.log('Service Worker registration failed:', err));
+        }
+
+        // Check reminders every minute
+        setInterval(checkReminders, 60000);
+        
+        function checkReminders() {
+            if (!('Notification' in window) || Notification.permission !== 'granted') return;
+
+            const now = new Date();
+            const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            const todayStr = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+            
+            const dayEvents = events[todayStr] || [];
+            dayEvents.forEach(ev => {
+                if (ev.reminder && ev.reminder === currentTime) {
+                    new Notification('日程提醒', {
+                        body: ev.content,
+                        icon: '📅'
+                    });
+                }
+            });
+        }
+    </script>
+</body>
+</html>
